@@ -41,25 +41,24 @@ $namaUser = htmlspecialchars($_SESSION['user']['nama_lengkap'], ENT_QUOTES, 'UTF
         <label for="id_paket" class="lbl">Paket</label>
         <select id="id_paket" name="id_paket" class="form-select mb-3" required>
           <option value="">Pilih paket</option>
-          <option value="1">Paket 15 Mbps</option>
-          <option value="2">Paket 25 Mbps</option>
-          <option value="3">Paket 50 Mbps</option>
+          <option value="1">Basic 10 Mbps</option>
+          <option value="2">Standard 20 Mbps</option>
+          <option value="3">Premium 50 Mbps</option>
         </select>
 
         <label for="id_odp" class="lbl">ODP</label>
         <select id="id_odp" name="id_odp" class="form-select mb-3" required>
           <option value="">Pilih ODP</option>
-          <option value="1">ODP Klanderan</option>
-          <option value="2">ODP Darungan</option>
-          <option value="3">ODP Tiru</option>
-          <option value="4">ODP Bangkok</option>
-          <option value="5">ODP Dawuhan</option>
+          <option value="1">ODP-KDR-001</option>
+          <option value="2">ODP-KDR-002</option>
+          <option value="3">ODP-KDR-003</option>
         </select>
 
         <label class="upload-box">
           Unggah foto depan rumah
-          <input type="file" name="foto_rumah" accept="image/*" hidden>
+          <input type="file" name="foto_rumah" accept="image/jpeg,image/png" hidden>
         </label>
+        <div class="petunjuk mb-3">Format JPG atau PNG, maksimal 2 MB.</div>
 
         <button type="submit" class="btn-kirim">Kirim pengajuan</button>
       </form>
@@ -68,8 +67,12 @@ $namaUser = htmlspecialchars($_SESSION['user']['nama_lengkap'], ENT_QUOTES, 'UTF
 
   <script>
     const p = new URLSearchParams(location.search);
-    if (p.has('sukses')) document.getElementById('pesan-sukses').classList.remove('d-none');
-    if (p.has('gagal')) document.getElementById('pesan-gagal').classList.remove('d-none');
+    const status = p.get('status');
+    if (status === 'sukses') {
+      document.getElementById('pesan-sukses').classList.remove('d-none');
+    } else if (status) {
+      document.getElementById('pesan-gagal').classList.remove('d-none');
+    }
     const alamat = document.getElementById('alamat');
     const linkPeta = document.getElementById('lihat-peta');
 // Ambil lokasi dari GPS lalu isi tautan Google Maps
