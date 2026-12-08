@@ -48,6 +48,7 @@ $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
             <div class="tugas-aksi">
               <?php if ($t['status_tiket'] !== 'process'): ?>
                 <form method="POST" action="../../app/teknisi/status_tiket.php">
+                  <input type="hidden" name="csrf_token" value="<?= $e(csrf_token()) ?>">
                   <input type="hidden" name="id_tiket" value="<?= (int)$t['id_tiket'] ?>">
                   <input type="hidden" name="status" value="process">
                   <button type="submit" class="btn-mini btn-mini-biru">Proses</button>
@@ -84,7 +85,12 @@ $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     const pesan = {
       report_required: 'Isi data teknis dulu sebelum menyelesaikan tugas.',
       already_completed: 'Tugas ini sudah selesai.',
-      not_found: 'Tugas tidak ditemukan.'
+      not_found: 'Tugas tidak ditemukan.',
+      duplicate_report: 'Data teknis tiket ini sudah pernah diisi.',
+      upload_too_large: 'Foto terlalu besar. Maksimal 2 MB.',
+      upload_invalid_type: 'Format foto harus JPG atau PNG.',
+      upload_error: 'Foto gagal diunggah. Coba lagi.',
+      invalid: 'Data tidak valid. Periksa redaman (-40 sampai 0).'
       };
         if (status === 'success') {
         document.getElementById('pesan-sukses').classList.remove('d-none');
