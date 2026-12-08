@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_role('sales');
+require_once __DIR__ . '/../../app/sales/ringkasan_sales.php';
 
 $namaUser = htmlspecialchars($_SESSION['user']['nama_lengkap'], ENT_QUOTES, 'UTF-8');
 ?>
@@ -28,26 +29,26 @@ $namaUser = htmlspecialchars($_SESSION['user']['nama_lengkap'], ENT_QUOTES, 'UTF
         <div class="col-12 col-md-4">
           <div class="kartu-angka">
             <div class="label">Target bulan ini</div>
-            <div class="nilai">00</div>
+            <div class="nilai"><?= (int)$targetBulanIni ?></div>
           </div>
         </div>
         <div class="col-12 col-md-4">
           <div class="kartu-angka">
             <div class="label">Capaian bulan ini</div>
-            <div class="nilai nilai-hijau">00</div>
+            <div class="nilai nilai-hijau"><?= (int)$capaianBulanIni ?></div>
           </div>
         </div>
         <div class="col-12 col-md-4">
           <div class="kartu-angka">
             <div class="label">Persentase</div>
-            <div class="nilai nilai-biru">0%</div>
+            <div class="nilai nilai-biru"><?= (int)$persentaseCapaian ?>%</div>
           </div>
         </div>
       </div>
 
       <div class="progress-box">
         <div class="progress-track">
-          <div class="progress-isi" style="width: 0%"></div>
+          <div class="progress-isi" style="width: <?= (int)$persentaseCapaian ?>%"></div>
         </div>
         <div class="progress-ket">Capaian terhadap target bulan ini</div>
       </div>
