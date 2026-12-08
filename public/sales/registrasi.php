@@ -22,6 +22,7 @@ $namaUser = htmlspecialchars($_SESSION['user']['nama_lengkap'], ENT_QUOTES, 'UTF
       <div id="pesan-gagal" class="alert alert-danger d-none">Pendaftaran gagal. Periksa data lalu coba lagi.</div>
 
       <form method="POST" action="../../app/pelanggan/simpan.php" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
 
         <label for="nama" class="lbl">Nama pelanggan</label>
         <input type="text" id="nama" name="nama" class="form-control" required>
@@ -68,7 +69,7 @@ $namaUser = htmlspecialchars($_SESSION['user']['nama_lengkap'], ENT_QUOTES, 'UTF
   <script>
     const p = new URLSearchParams(location.search);
     const status = p.get('status');
-    if (status === 'sukses') {
+    if (status === 'success') {
       document.getElementById('pesan-sukses').classList.remove('d-none');
     } else if (status) {
       document.getElementById('pesan-gagal').classList.remove('d-none');
