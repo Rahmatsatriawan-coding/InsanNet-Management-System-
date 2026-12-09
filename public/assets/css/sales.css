@@ -113,3 +113,16 @@ body {
 .s-lunas { background: #dff2e6; color: #1b6b3a; }
 .s-belum_bayar { background: #fdf0cc; color: #8a6100; }
 .s-terlambat { background: #fbe0dc; color: #a12a1a; }
+
+.aksi-invoice { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+.invoice-judul { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 1.1rem; }
+.invoice-tabel { width: 100%; border-collapse: collapse; }
+.invoice-tabel td { padding: 10px 12px; border-bottom: 1px solid #eef0f7; vertical-align: top; }
+.invoice-tabel td:first-child { width: 35%; color: #5a6078; }
+.invoice-total td { font-weight: 700; font-size: 1.15rem; border-bottom: 0; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+  .card-sales { border: 0; margin: 0; max-width: 100%; }
+}
