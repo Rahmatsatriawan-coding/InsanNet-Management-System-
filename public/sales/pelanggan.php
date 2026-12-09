@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_role('sales');
+require_once __DIR__ . '/../../app/pelanggan/query.php';
 
 $namaUser = htmlspecialchars($_SESSION['user']['nama_lengkap'], ENT_QUOTES, 'UTF-8');
 ?>
@@ -35,30 +36,17 @@ $namaUser = htmlspecialchars($_SESSION['user']['nama_lengkap'], ENT_QUOTES, 'UTF
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>Nama pelanggan</td>
-              <td>08xxxxxxxxxx</td>
-              <td>Paket</td>
-              <td><span class="badge-s s-pengajuan">Pengajuan</span></td>
-            </tr>
-            <tr>
-              <td>Nama pelanggan</td>
-              <td>08xxxxxxxxxx</td>
-              <td>Paket</td>
-              <td><span class="badge-s s-disetujui">Disetujui</span></td>
-            </tr>
-            <tr>
-              <td>Nama pelanggan</td>
-              <td>08xxxxxxxxxx</td>
-              <td>Paket</td>
-              <td><span class="badge-s s-penjadwalan">Penjadwalan</span></td>
-            </tr>
-            <tr>
-              <td>Nama pelanggan</td>
-              <td>08xxxxxxxxxx</td>
-              <td>Paket</td>
-              <td><span class="badge-s s-aktif">Aktif</span></td>
-            </tr>
+            <?php if (empty($daftarPelanggan)): ?>
+              <tr><td colspan="4" class="text-center text-muted">Belum ada pelanggan.</td></tr>
+            <?php else: foreach ($daftarPelanggan as $row): ?>
+              <tr>
+                <td><?= htmlspecialchars($row['nama'], ENT_QUOTES, 'UTF-8') ?></td>
+                <td><?= htmlspecialchars($row['no_hp'], ENT_QUOTES, 'UTF-8') ?></td>
+                <td><?= htmlspecialchars($row['nama_paket'] ?? '-', ENT_QUOTES, 'UTF-8') ?></td>
+                <td><span class="badge-s s-<?= htmlspecialchars($row['status'], ENT_QUOTES, 'UTF-8') ?>">
+                  <?= htmlspecialchars(ucfirst($row['status']), ENT_QUOTES, 'UTF-8') ?></span></td>
+              </tr>
+            <?php endforeach; endif; ?>
           </tbody>
         </table>
       </div>
