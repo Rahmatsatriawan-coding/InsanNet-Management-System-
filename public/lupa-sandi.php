@@ -6,6 +6,7 @@
   <title>Lupa Kata Sandi - InsanNet</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="assets/css/auth.css" rel="stylesheet">
+  <link href="assets/css/style.css" rel="stylesheet">
 </head>
 <body>
 <div class="auth-wrap">
@@ -48,5 +49,6 @@
     document.getElementById('pesan-sukses').classList.remove('d-none');
   }
 </script>
+  <script src="assets/js/app.js" defer></script>
 </body>
 </html>

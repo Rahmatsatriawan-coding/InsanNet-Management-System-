@@ -12,6 +12,7 @@ $namaUser = htmlspecialchars($_SESSION['user']['nama_lengkap'], ENT_QUOTES, 'UTF
   <title>Registrasi Pelanggan - InsanNet</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="../assets/css/sales.css" rel="stylesheet">
+  <link href="../assets/css/style.css" rel="stylesheet">
 </head>
 <body>
   <div class="card-sales">
@@ -102,5 +103,6 @@ $namaUser = htmlspecialchars($_SESSION['user']['nama_lengkap'], ENT_QUOTES, 'UTF
     }
     alamat.addEventListener('input', tampilkanLink);
   </script>
+  <script src="../assets/js/app.js" defer></script>
 </body>
 </html>
