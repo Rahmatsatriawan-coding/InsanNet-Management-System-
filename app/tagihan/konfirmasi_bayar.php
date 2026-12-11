@@ -9,7 +9,7 @@ require_role('admin');
 require_form_post();
 verify_csrf_token();
 
-$fallback    = public_base_path() . '/admin/dashboard.php';
+$fallback    = public_base_path() . '/admin/tagihan.php';
 $adminId     = (int) $_SESSION['user']['id_pengguna'];
 $idTagihan   = filter_var($_POST['id_tagihan'] ?? ($_POST['id'] ?? null), FILTER_VALIDATE_INT);
 $jumlahRaw   = trim((string) ($_POST['jumlah_bayar'] ?? ''));
@@ -20,6 +20,7 @@ $jumlahFloat = $jumlahRaw === '' ? false : filter_var($jumlahRaw, FILTER_VALIDAT
 $validJumlah = $jumlahFloat !== false
     && is_finite($jumlahFloat)
     && $jumlahFloat > 0
+    && (float) $jumlahFloat <= 9999999999.99
     && preg_match('/^\d+(?:\.\d{1,2})?$/', $jumlahRaw) === 1;
 
 $tanggalBayarDb = date('Y-m-d H:i:s');
