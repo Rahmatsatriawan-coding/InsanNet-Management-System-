@@ -30,6 +30,7 @@ if (!$tiket) {
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="../assets/css/sales.css" rel="stylesheet">
   <link href="../assets/css/teknisi.css" rel="stylesheet">
+  <link href="../assets/css/style.css" rel="stylesheet">
 </head>
 <body>
   <div class="card-sales">
@@ -76,5 +77,6 @@ if (!$tiket) {
 
     </div>
   </div>
+  <script src="../assets/js/app.js" defer></script>
 </body>
 </html>
