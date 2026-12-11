@@ -35,7 +35,7 @@ $catatanDb = $catatan === '' ? null : $catatan;
 
 // Pastikan tiket ada, milik teknisi yang login, dan belum memiliki laporan
 $stmtTiket = $koneksi->prepare(
-    'SELECT id_tiket, id_petugas, jenis_tiket
+    'SELECT id_tiket, id_pelanggan, id_petugas, jenis_tiket, status_tiket
      FROM tiket
      WHERE id_tiket = ?
      LIMIT 1'
@@ -55,6 +55,10 @@ if (!$tiket) {
 if ((int) ($tiket['id_petugas'] ?? 0) !== $idTeknisi) {
     http_response_code(403);
     exit('403 - Anda tidak memiliki akses untuk mengirim laporan tiket ini.');
+}
+
+if ($tiket['status_tiket'] === 'completed') {
+    redirect_form_result('already_completed', $fallback);
 }
 
 $stmtCek = $koneksi->prepare('SELECT id_laporan FROM laporan_teknis WHERE id_tiket = ? LIMIT 1');
@@ -158,7 +162,7 @@ try {
         $catatanDb
     ): void {
         $stmtLock = $koneksi->prepare(
-            'SELECT id_tiket, id_petugas FROM tiket WHERE id_tiket = ? LIMIT 1 FOR UPDATE'
+            'SELECT id_tiket, id_pelanggan, id_petugas, status_tiket FROM tiket WHERE id_tiket = ? LIMIT 1 FOR UPDATE'
         );
         if (!$stmtLock) {
             throw new RuntimeException('Gagal mengunci data tiket.');
@@ -170,6 +174,42 @@ try {
 
         if (!$tiketLock || (int) ($tiketLock['id_petugas'] ?? 0) !== $idTeknisi) {
             throw new DomainException('forbidden');
+        }
+
+        if ($tiketLock['status_tiket'] === 'completed') {
+            throw new DomainException('already_completed');
+        }
+
+        if ($portOdpDb !== null) {
+            $idPelangganTiket = (int) $tiketLock['id_pelanggan'];
+            $stmtPelOdp = $koneksi->prepare('SELECT id_odp FROM pelanggan WHERE id_pelanggan = ? LIMIT 1');
+            $stmtPelOdp->bind_param('i', $idPelangganTiket);
+            $stmtPelOdp->execute();
+            $pelOdp = $stmtPelOdp->get_result()->fetch_assoc();
+            $stmtPelOdp->close();
+
+            $idOdpPelanggan = isset($pelOdp['id_odp']) ? (int) $pelOdp['id_odp'] : 0;
+            if ($idOdpPelanggan > 0) {
+                $stmtPort = $koneksi->prepare(
+                    "SELECT lt.id_laporan
+                     FROM laporan_teknis lt
+                     JOIN tiket t ON t.id_tiket = lt.id_tiket
+                     JOIN pelanggan p ON p.id_pelanggan = t.id_pelanggan
+                     WHERE p.id_odp = ?
+                       AND p.id_pelanggan <> ?
+                       AND p.status_pelanggan IN ('disetujui', 'penjadwalan', 'aktif', 'isolir')
+                       AND UPPER(lt.port_odp) = UPPER(?)
+                     LIMIT 1"
+                );
+                $stmtPort->bind_param('iis', $idOdpPelanggan, $idPelangganTiket, $portOdpDb);
+                $stmtPort->execute();
+                $portTerpakai = $stmtPort->get_result()->fetch_assoc();
+                $stmtPort->close();
+
+                if ($portTerpakai) {
+                    throw new DomainException('port_in_use');
+                }
+            }
         }
 
         $stmtCekUlang = $koneksi->prepare('SELECT id_laporan FROM laporan_teknis WHERE id_tiket = ? LIMIT 1');
