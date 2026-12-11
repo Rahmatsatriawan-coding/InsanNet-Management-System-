@@ -16,10 +16,13 @@ function daftar_pelanggan_sales(mysqli $koneksi, int $idSales): array
         'SELECT
              p.id_pelanggan,
              p.nama_lengkap,
+             p.nama_lengkap AS nama,
              p.no_hp_wa,
+             p.no_hp_wa AS no_hp,
              p.alamat,
              p.foto_rumah,
              p.status_pelanggan,
+             p.status_pelanggan AS status,
              p.tanggal_daftar,
              pk.nama_paket,
              pk.kecepatan_mbps,
