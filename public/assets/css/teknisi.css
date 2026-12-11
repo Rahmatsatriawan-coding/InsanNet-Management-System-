@@ -1,0 +1,37 @@
+.tugas {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid #e3e6f0;
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+}
+.tugas strong { display: block; }
+.tugas span.nama { color: #1f2437; }
+
+.badge-status {
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: .85rem;
+  font-weight: 700;
+}
+.badge-process { background: #e0e4f8; color: #2d3a8c; }
+.badge-pending { background: #fdf0cc; color: #8a6100; }
+.badge-completed { background: #dff2e6; color: #1b6b3a; }
+
+.tugas-item { border: 1px solid #e3e6f0; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; }
+.tugas-atas { display: flex; justify-content: space-between; align-items: center; }
+.tugas-atas strong { display: block; }
+.tugas-info { font-size: .85rem; color: #5a6078; margin-top: 6px; }
+.tugas-aksi { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.tugas-aksi form { margin: 0; }
+
+.btn-mini {
+  display: inline-block; padding: 6px 14px; border-radius: 8px; font-size: .85rem; font-weight: 700;
+  background: #fff; color: #4a5068; border: 1px solid #c9cde6; text-decoration: none;
+}
+.btn-mini-biru { background: #2d3a8c; color: #fff; border-color: #2d3a8c; }
+.btn-mini-hijau { background: #1b6b3a; color: #fff; border-color: #1b6b3a; }
+
+.badge-terjadwal { background: #e8eaf5; color: #4a5068; }
