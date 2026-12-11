@@ -21,8 +21,20 @@ function redirect_form_result(string $status, string $fallbackPath): void
         }
     }
 
-    $query = $targetQuery === '' ? '' : $targetQuery . '&';
-    header('Location: ' . $targetPath . '?' . $query . 'status=' . rawurlencode($status));
+    $params = [];
+    if ($targetQuery !== '') {
+        parse_str($targetQuery, $params);
+        unset($params['status'], $params['ok'], $params['error']);
+    }
+
+    $params['status'] = $status;
+    if ($status === 'success' || $status === 'sukses') {
+        $params['ok'] = '1';
+    } else {
+        $params['error'] = $status;
+    }
+
+    header('Location: ' . $targetPath . '?' . http_build_query($params));
     exit;
 }
 
