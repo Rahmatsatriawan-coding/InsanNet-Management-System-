@@ -1,69 +1,1083 @@
-:root { --navy: #1e2b6a; --blue: #2d3a8c; --bg: #f3f4fa; --text: #1f2437; }
-
-body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); margin: 0; }
-
-.app { display: flex; min-height: 100vh; }
-
-.sidebar { background: var(--navy); width: 220px; padding: 16px 12px; flex-shrink: 0; }
-.sidebar .brand { color: #fff; font-weight: 700; font-size: 1.1rem; padding: 4px 8px 20px; }
-.sidebar a {
-  display: block; color: #d5d9ee; text-decoration: none;
-  padding: 10px 12px; border-radius: 8px; font-size: .9rem; margin-bottom: 4px;
+1. Layout Utama, Topbar & Navigasi Peran (Admin / Sales / Teknisi)
+   ========================================================================== */
+.insan-topbar {
+  background: var(--insan-surface);
+  border-bottom: 1px solid var(--insan-border);
+  padding: 12px 20px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  box-shadow: var(--insan-shadow-sm);
 }
-.sidebar a:hover { background: rgba(255,255,255,.08); }
-.sidebar a.active { background: var(--blue); color: #fff; }
 
-.content { flex: 1; padding: 28px; min-width: 0; }
-.content h1 { font-size: 1.4rem; font-weight: 700; margin-bottom: 20px; }
+.insan-topbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 
+.insan-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--insan-navy);
+  text-decoration: none;
+}
 
-.card-box { background: #fff; border: 1px solid #e3e6f0; border-radius: 12px; padding: 16px 20px; }
-.card-box .label { font-size: .8rem; color: #5a6078; }
-.card-box .value { font-size: 1.8rem; font-weight: 700; }
-.v-green { color: #1b6b3a; }
-.v-yellow { color: #8a6100; }
-.v-gray { color: #5a6078; }
-.v-red { color: #a12a1a; }
+.insan-brand-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--insan-navy), var(--insan-indigo));
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
 
-.chart { display: flex; align-items: flex-end; justify-content: space-around; height: 220px; padding-top: 10px; }
-.chart .grp { display: flex; align-items: flex-end; gap: 4px; text-align: center; }
-.bar { width: 14px; border-radius: 3px 3px 0 0; }
-.bar.pasang { background: var(--blue); }
-.bar.gangguan { background: #f2a93b; }
-.chart .bln { font-size: .7rem; color: #5a6078; margin-top: 6px; }
-.legend { font-size: .75rem; color: #5a6078; }
-.legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; }
+.insan-user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #f1f5f9;
+  border: 1px solid var(--insan-border);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: #334155;
+}
+
+.btn-insan-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  text-decoration: none;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.btn-insan-logout:hover,
+.btn-insan-logout:focus {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.insan-container {
+  max-width: 1120px;
+  margin: 24px auto 44px;
+  padding: 0 16px;
+}
+
+.insan-container-sm {
+  max-width: 960px;
+  margin: 24px auto 44px;
+  padding: 0 16px;
+}
+
+/* ==========================================================================
+   2. Kartu, Banner Header & Bagian Form (Sales / Teknisi / Admin)
+   ========================================================================== */
+.insan-card,
+.card-sales {
+  background: var(--insan-surface);
+  border-radius: var(--insan-radius-lg);
+  border: 1px solid rgba(27, 37, 89, 0.08);
+  box-shadow: var(--insan-shadow-md);
+  overflow: hidden;
+}
+
+.insan-banner,
+.card-sales .head {
+  background: linear-gradient(135deg, var(--insan-navy) 0%, var(--insan-indigo) 65%, var(--insan-blue-dark) 100%);
+  color: #ffffff;
+  padding: 20px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.insan-banner h1,
+.insan-banner h2,
+.card-sales .head {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.insan-banner p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.insan-card-body,
+.card-sales .body {
+  padding: 26px;
+}
+
+.insan-section {
+  background: var(--insan-surface-alt);
+  border: 1px solid var(--insan-border-soft);
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+}
+
+.insan-section-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--insan-indigo);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.insan-nav-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.insan-nav-pill {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 7px 13px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.insan-nav-pill:hover,
+.insan-nav-pill:focus {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   3. Elemen Form, Tombol & Upload Area
+   ========================================================================== */
+.lbl,
+.form-label {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.form-control,
+.form-select {
+  border-radius: 10px;
+  border-color: #cbd5e1;
+  padding: 10px 12px;
+  font-size: 0.92rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--insan-indigo);
+  box-shadow: 0 0 0 0.2rem rgba(45, 58, 140, 0.14);
+}
+
+.btn-lokasi,
+.btn-sharelock {
+  background: #eff6ff;
+  color: var(--insan-indigo);
+  border: 1px solid #bfdbfe;
+  border-radius: 9px;
+  padding: 7px 13px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.btn-lokasi:hover,
+.btn-sharelock:hover {
+  background: #dbeafe;
+  color: var(--insan-navy);
+}
+
+.lihat-peta {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--insan-indigo);
+  text-decoration: none;
+}
+
+.lihat-peta:hover {
+  text-decoration: underline;
+}
+
+.upload-box,
+.upload-dropzone {
+  border: 2px dashed #94a3b8;
+  background: var(--insan-surface);
+  border-radius: 14px;
+  padding: 20px 16px;
+  text-align: center;
+  cursor: pointer;
+  display: block;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.upload-box:hover,
+.upload-dropzone:hover {
+  border-color: var(--insan-indigo);
+  background: #f8faff;
+}
+
+.petunjuk {
+  font-size: 0.82rem;
+  color: var(--insan-muted);
+}
+
+.btn-kirim,
+.btn-submit-main {
+  background: linear-gradient(135deg, var(--insan-navy), var(--insan-indigo));
+  color: #ffffff;
+  border: none;
+  border-radius: 11px;
+  padding: 11px 22px;
+  font-weight: 600;
+  font-size: 0.94rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(27, 37, 89, 0.18);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-kirim:hover,
+.btn-submit-main:hover {
+  opacity: 0.96;
+  color: #ffffff;
+}
+
+.btn-kirim:active,
+.btn-submit-main:active {
+  transform: scale(0.99);
+}
+
+/* ==========================================================================
+   4. Halaman Auth / Login (auth.css)
+   ========================================================================== */
+.auth-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.login-shell {
+  width: 100%;
+  max-width: 920px;
+  background: var(--insan-surface);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: var(--insan-shadow-lg);
+  border: 1px solid rgba(27, 37, 89, 0.06);
+}
+
+.brand-panel {
+  background: linear-gradient(155deg, var(--insan-navy) 0%, var(--insan-indigo) 62%, var(--insan-blue-dark) 100%);
+  color: #ffffff;
+  padding: 40px 36px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.brand-panel::after {
+  content: "";
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  right: -70px;
+  bottom: -70px;
+  pointer-events: none;
+}
+
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  width: fit-content;
+}
+
+.brand-title {
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-top: 20px;
+  margin-bottom: 10px;
+}
+
+.brand-desc {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  margin-bottom: 24px;
+}
+
+.role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.82rem;
+  color: #f1f5f9;
+}
+
+.form-panel {
+  padding: 40px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.btn-login {
+  background: var(--insan-indigo);
+  border: none;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-weight: 600;
+  font-size: 0.96rem;
+  transition: transform 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.btn-login:hover,
+.btn-login:focus {
+  background: var(--insan-navy);
+  box-shadow: 0 10px 20px rgba(27, 37, 89, 0.22);
+}
+
+.toggle-pw {
+  border-radius: 0 10px 10px 0 !important;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+.input-group .form-control.has-toggle {
+  border-radius: 0 !important;
+}
+
+.input-group .input-group-text.no-right {
+  border-radius: 10px 0 0 10px !important;
+}
+
+/* ==========================================================================
+   5. Tabel, Badge Status & Komponen Operasional (Admin / Sales / Teknisi)
+   ========================================================================== */
+.insan-table-wrap {
+  background: var(--insan-surface);
+  border: 1px solid var(--insan-border-soft);
+  border-radius: 14px;
+  overflow-x: auto;
+}
+
+.insan-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.insan-table th,
+.insan-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--insan-border-soft);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.insan-table th {
+  background: #f8fafc;
+  color: #334155;
+  font-weight: 700;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.badge-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.badge-aktif,
+.badge-lunas,
+.badge-completed {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-pending,
+.badge-menunggu,
+.badge-pengajuan {
+  background: #fef9c3;
+  color: #854d0e;
+}
+
+.badge-isolir,
+.badge-terlambat,
+.badge-ditolak {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* ==========================================================================
+   6. Responsif Mobile
+   ========================================================================== */
+@media (max-width: 767.98px) {
+  .brand-panel,
+  .form-panel {
+    padding: 28px 22px;
+  }
+
+  .brand-title {
+    font-size: 1.55rem;
+    margin-top: 14px;
+  }
+
+  .insan-banner,
+  .card-sales .head,
+  .insan-card-body,
+  .card-sales .body {
+    padding: 20px 16px;
+  }
+
+  .btn-submit-main,
+  .btn-kirim {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ==========================================================================
+   Halaman Registrasi Pelanggan Sales
+   ========================================================================== */
+body.registrasi-page {
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(circle at 10% 15%, rgba(59, 130, 246, 0.12), transparent 40%),
+    radial-gradient(circle at 90% 85%, rgba(45, 58, 140, 0.12), transparent 42%),
+    var(--insan-bg, #eef2f7);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #1e293b;
+}
+
+.topbar-sales {
+  background: #ffffff;
+  border-bottom: 1px solid var(--insan-border, #dce3ee);
+  padding: 12px 20px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  box-shadow: 0 4px 18px rgba(27, 37, 89, 0.05);
+}
+
+.topbar-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--insan-navy, #1b2559);
+  text-decoration: none;
+  font-size: 1.05rem;
+}
+
+.brand-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--insan-navy, #1b2559), var(--insan-indigo, #2d3a8c));
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+.sales-user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #f1f5f9;
+  border: 1px solid var(--insan-border, #dce3ee);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: #334155;
+}
+
+.btn-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-logout:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.page-wrap {
+  max-width: 960px;
+  margin: 26px auto 44px;
+  padding: 0 16px;
+}
+
+.main-card {
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid rgba(27, 37, 89, 0.08);
+  box-shadow: 0 18px 42px rgba(27, 37, 89, 0.08);
+  overflow: hidden;
+}
+
+.card-header-banner {
+  background: linear-gradient(135deg, var(--insan-navy, #1b2559) 0%, var(--insan-indigo, #2d3a8c) 100%);
+  color: #ffffff;
+  padding: 22px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.card-header-banner h1 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+
+.card-header-banner p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.nav-pills-quick {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nav-pill-link {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 7px 13px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease;
+}
+
+.nav-pill-link:hover {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.form-body {
+  padding: 28px;
+}
+
+.section-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+}
+
+.section-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--insan-indigo, #2d3a8c);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.textarea-alamat {
+  height: 96px;
+}
+
+.btn-sharelock {
+  background: #eff6ff;
+  color: var(--insan-indigo, #2d3a8c);
+  border: 1px solid #bfdbfe;
+  border-radius: 9px;
+  padding: 7px 13px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-sharelock:hover {
+  background: #dbeafe;
+}
+
+.upload-dropzone {
+  border: 2px dashed #94a3b8;
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 22px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+  display: block;
+}
+
+.upload-dropzone:hover {
+  border-color: var(--insan-indigo, #2d3a8c);
+  background: #f8faff;
+}
+
+.preview-foto {
+  max-height: 180px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+}
+
+.btn-submit-main {
+  background: linear-gradient(135deg, var(--insan-navy, #1b2559), var(--insan-indigo, #2d3a8c));
+  color: #ffffff;
+  border: none;
+  border-radius: 11px;
+  padding: 11px 22px;
+  font-weight: 600;
+  font-size: 0.94rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 8px 18px rgba(27, 37, 89, 0.18);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-submit-main:hover {
+  opacity: 0.96;
+  color: #ffffff;
+}
 
 @media (max-width: 767.98px) {
-  .app { flex-direction: column; }
-  .sidebar { width: 100%; display: flex; flex-wrap: wrap; gap: 4px; padding: 10px; }
-  .sidebar .brand { width: 100%; padding-bottom: 6px; }
-  .sidebar a { margin-bottom: 0; }
-  .content { padding: 16px; }
+  .card-header-banner,
+  .form-body {
+    padding: 20px 16px;
+  }
+
+  .btn-submit-main {
+    width: 100%;
+    justify-content: center;
+  }
+}
+/* ==========================================================================
+   InsanNet Unified Stylesheet (public/assets/css/app.css)
+   ========================================================================== */
+
+:root {
+  --insan-navy: #1b2559;
+  --insan-indigo: #2d3a8c;
+  --insan-blue-dark: #1e40af;
+  --insan-accent: #3b82f6;
+  --insan-bg: #eef2f7;
+  --insan-surface: #ffffff;
+  --insan-surface-alt: #f8fafc;
+  --insan-text: #1e293b;
+  --insan-muted: #64748b;
+  --insan-border: #dce3ee;
+  --insan-border-soft: #e2e8f0;
+  --insan-radius-lg: 18px;
+  --insan-shadow-sm: 0 4px 16px rgba(27, 37, 89, 0.05);
+  --insan-shadow-md: 0 18px 42px rgba(27, 37, 89, 0.08);
+  --insan-shadow-lg: 0 22px 50px rgba(27, 37, 89, 0.12);
 }
 
-/* Form */
-.form-label-sm { font-size: .85rem; color: #4a5068; margin-bottom: 4px; display: block; }
-.form-control { padding: 12px; border-radius: 8px; }
-
-.upload-box {
-  border: 2px dashed #a9aed0; border-radius: 10px;
-  padding: 26px; text-align: center; color: #5a6078;
-  margin-bottom: 12px; cursor: pointer;
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-.btn-primary { background: var(--blue); border-color: var(--blue); font-weight: 600; padding: 12px 24px; }
-.btn-primary:hover { background: var(--navy); border-color: var(--navy); }
-.btn-outline-primary { color: var(--blue); border-color: var(--blue); font-weight: 600; padding: 12px 24px; }
-.btn-outline-primary:hover { background: var(--blue); border-color: var(--blue); }
-
-/* Langkah status pengajuan */
-.steps { display: flex; gap: 8px; margin-top: 8px; }
-.steps span {
-  flex: 1; text-align: center; padding: 8px 4px;
-  background: #e8eaf5; border-radius: 6px; font-size: .85rem; color: #4a5068;
+body.registrasi-page {
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(circle at 10% 15%, rgba(59, 130, 246, 0.12), transparent 40%),
+    radial-gradient(circle at 90% 85%, rgba(45, 58, 140, 0.12), transparent 42%),
+    var(--insan-bg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--insan-text);
 }
-.steps span.active { background: var(--blue); color: #fff; }
 
-.panel-head { background: var(--navy); color: #fff; font-weight: 700; padding: 18px 22px; border-radius: 16px 16px 0 0; }
-.panel-body { background: #fff; padding: 20px 22px; border-radius: 0 0 16px 16px; border: 1px solid #e3e6f0; border-top: 0; }
+/* Topbar & Tombol Keluar */
+.topbar-sales {
+  background: var(--insan-surface);
+  border-bottom: 1px solid var(--insan-border);
+  padding: 12px 20px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  box-shadow: var(--insan-shadow-sm);
+}
+
+.topbar-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--insan-navy);
+  text-decoration: none;
+  font-size: 1.05rem;
+}
+
+.brand-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--insan-navy), var(--insan-indigo));
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+.sales-user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #f1f5f9;
+  border: 1px solid var(--insan-border);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: #334155;
+}
+
+.btn-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-logout:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+/* Container & Kartu Utama */
+.page-wrap {
+  max-width: 960px;
+  margin: 26px auto 44px;
+  padding: 0 16px;
+}
+
+.main-card {
+  background: var(--insan-surface);
+  border-radius: var(--insan-radius-lg);
+  border: 1px solid rgba(27, 37, 89, 0.08);
+  box-shadow: var(--insan-shadow-md);
+  overflow: hidden;
+}
+
+.card-header-banner {
+  background: linear-gradient(135deg, var(--insan-navy) 0%, var(--insan-indigo) 100%);
+  color: #ffffff;
+  padding: 22px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.card-header-banner h1 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+
+.card-header-banner p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.nav-pills-quick {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nav-pill-link {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 7px 13px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease;
+}
+
+.nav-pill-link:hover {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+/* Bagian Form & Input */
+.form-body {
+  padding: 28px;
+}
+
+.section-box {
+  background: var(--insan-surface-alt);
+  border: 1px solid var(--insan-border-soft);
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+}
+
+.section-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--insan-indigo);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.form-label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.form-control,
+.form-select {
+  border-radius: 10px;
+  border-color: #cbd5e1;
+  padding: 10px 12px;
+  font-size: 0.92rem;
+  background-color: var(--insan-surface);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--insan-indigo);
+  box-shadow: 0 0 0 0.2rem rgba(45, 58, 140, 0.14);
+}
+
+.textarea-alamat {
+  height: 96px;
+}
+
+.btn-sharelock {
+  background: #eff6ff;
+  color: var(--insan-indigo);
+  border: 1px solid #bfdbfe;
+  border-radius: 9px;
+  padding: 7px 13px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-sharelock:hover {
+  background: #dbeafe;
+}
+
+/* Upload Foto */
+.upload-dropzone {
+  border: 2px dashed #94a3b8;
+  background: var(--insan-surface);
+  border-radius: 14px;
+  padding: 22px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+  display: block;
+}
+
+.upload-dropzone:hover {
+  border-color: var(--insan-indigo);
+  background: #f8faff;
+}
+
+.preview-foto {
+  max-height: 180px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+/* Tombol Submit & Responsif */
+.action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+}
+
+.btn-submit-main {
+  background: linear-gradient(135deg, var(--insan-navy), var(--insan-indigo));
+  color: #ffffff;
+  border: none;
+  border-radius: 11px;
+  padding: 11px 22px;
+  font-weight: 600;
+  font-size: 0.94rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 8px 18px rgba(27, 37, 89, 0.18);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-submit-main:hover {
+  opacity: 0.96;
+  color: #ffffff;
+}
+
+.btn-submit-main:active {
+  transform: scale(0.99);
+}
+
+@media (max-width: 767.98px) {
+  .card-header-banner,
+  .form-body {
+    padding: 20px 16px;
+  }
+
+  .btn-submit-main {
+    width: 100%;
+    justify-content: center;
+  }
+}
