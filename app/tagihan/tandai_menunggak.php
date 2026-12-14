@@ -1,69 +1,71 @@
 <?php
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit('403 - Script ini hanya dapat dijalankan melalui PHP CLI.');
-}
-
-require_once dirname(__DIR__) . '/config/database.php';
+require_once dirname(__DIR__) . '/includes/auth.php';
+require_once dirname(__DIR__) . '/includes/form_response.php';
 require_once dirname(__DIR__) . '/includes/catat_log.php';
+require_once dirname(__DIR__) . '/config/database.php';
 
-$statusBaru    = 'terlambat';
-$statusAwal    = 'belum_bayar';
-$tanggalAcuan  = date('Y-m-d');
+require_role('admin');
+require_form_post();
+verify_csrf_token();
 
-$stmt = $koneksi->prepare(
-    'UPDATE tagihan
-     SET status_tagihan = ?
-     WHERE status_tagihan = ? AND jatuh_tempo < ?'
-);
-if (!$stmt) {
-    fwrite(STDERR, "Error: Gagal menyiapkan query penandaan tagihan terlambat.\n");
-    exit(1);
-}
+$adminId    = (int) ($_SESSION['user']['id_pengguna'] ?? 0);
+$periodeRaw = trim((string) ($_POST['periode'] ?? ''));
+$fallback   = public_base_path() . '/admin/tagihan.php'
+    . (preg_match('/^\d{4}-\d{2}$/', $periodeRaw) ? '?periode=' . rawurlencode($periodeRaw) : '');
 
-$stmt->bind_param('sss', $statusBaru, $statusAwal, $tanggalAcuan);
-if (!$stmt->execute()) {
-    $stmt->close();
-    fwrite(STDERR, "Error: Gagal memperbarui status tagihan terlambat.\n");
-    exit(1);
-}
+try {
+    $jumlahDiubah = 0;
 
-$jumlahDiperbarui = (int) $stmt->affected_rows;
-$stmt->close();
+    form_transaction($koneksi, function () use ($koneksi, $adminId, $periodeRaw, &$jumlahDiubah): void {
+        $statusAwal    = 'belum_bayar';
+        $statusTarget  = 'terlambat';
+        $hariIni       = date('Y-m-d');
 
-// Ambil identitas admin aktif dari tabel pengguna untuk pencatatan log CLI
-$stmtAdmin = $koneksi->prepare(
-    'SELECT id_pengguna FROM pengguna WHERE peran = ? AND status_aktif = 1 ORDER BY id_pengguna ASC LIMIT 1'
-);
-if ($stmtAdmin) {
-    $peranAdmin = 'admin';
-    $stmtAdmin->bind_param('s', $peranAdmin);
-    $stmtAdmin->execute();
-    $rowAdmin = $stmtAdmin->get_result()->fetch_assoc();
-    $stmtAdmin->close();
-
-    if ($rowAdmin) {
-        $detailLog = sprintf(
-            'Penandaan tagihan jatuh tempo (< %s) menjadi terlambat | Diperbarui: %d',
-            $tanggalAcuan,
-            $jumlahDiperbarui
-        );
-        try {
-            catat_log(
-                $koneksi,
-                (int) $rowAdmin['id_pengguna'],
-                'tandai_tagihan_terlambat',
-                'tagihan',
-                null,
-                $detailLog
+        if (preg_match('/^\d{4}-\d{2}$/', $periodeRaw) === 1) {
+            $stmt = $koneksi->prepare(
+                'UPDATE `tagihan`
+                 SET `status_tagihan` = ?
+                 WHERE `periode` = ?
+                   AND `status_tagihan` = ?
+                   AND `jatuh_tempo` < ?'
             );
-        } catch (Throwable $exception) {
-            fwrite(STDERR, "Peringatan: Gagal mencatat log aktivitas.\n");
+            if (!$stmt) {
+                throw new RuntimeException('Gagal menyiapkan UPDATE menunggak per periode: ' . $koneksi->error);
+            }
+            $stmt->bind_param('ssss', $statusTarget, $periodeRaw, $statusAwal, $hariIni);
+        } else {
+            $stmt = $koneksi->prepare(
+                'UPDATE `tagihan`
+                 SET `status_tagihan` = ?
+                 WHERE `status_tagihan` = ?
+                   AND `jatuh_tempo` < ?'
+            );
+            if (!$stmt) {
+                throw new RuntimeException('Gagal menyiapkan UPDATE menunggak: ' . $koneksi->error);
+            }
+            $stmt->bind_param('sss', $statusTarget, $statusAwal, $hariIni);
         }
-    }
-}
 
-echo "Tanggal acuan: {$tanggalAcuan}\n";
-echo "Tagihan diperbarui menjadi terlambat: {$jumlahDiperbarui}\n";
-exit(0);
+        if (!$stmt->execute()) {
+            $err = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException('Gagal menandai tagihan menunggak: ' . $err);
+        }
+
+        $jumlahDiubah = (int) $stmt->affected_rows;
+        $stmt->close();
+
+        if ($jumlahDiubah > 0) {
+            $ket = $periodeRaw !== ''
+                ? "Menandai {$jumlahDiubah} tagihan menunggak pada periode {$periodeRaw}"
+                : "Menandai {$jumlahDiubah} tagihan menunggak";
+            catat_log($koneksi, $adminId, 'tandai_tagihan_menunggak', 'tagihan', null, $ket);
+        }
+    });
+
+    redirect_form_result('success', $fallback);
+} catch (Throwable $exception) {
+    error_log('tandai_menunggak error: ' . $exception->getMessage());
+    redirect_form_result('error', $fallback);
+}

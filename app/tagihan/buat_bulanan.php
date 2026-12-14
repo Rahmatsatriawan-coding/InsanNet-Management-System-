@@ -1,143 +1,199 @@
 <?php
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit('403 - Script ini hanya dapat dijalankan melalui PHP CLI.');
-}
-
-require_once dirname(__DIR__) . '/config/database.php';
+require_once dirname(__DIR__) . '/includes/auth.php';
+require_once dirname(__DIR__) . '/includes/form_response.php';
 require_once dirname(__DIR__) . '/includes/catat_log.php';
+require_once dirname(__DIR__) . '/config/database.php';
 
-$periode = trim((string) ($argv[1] ?? ''));
-if (!preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $periode, $matches)
-    || !checkdate((int) $matches[2], 1, (int) $matches[1])) {
-    fwrite(STDERR, "Penggunaan: php app/tagihan/buat_bulanan.php YYYY-MM\n");
-    fwrite(STDERR, "Error: Parameter periode tidak valid. Gunakan format YYYY-MM (contoh: 2026-12).\n");
-    exit(1);
+require_role('admin');
+require_form_post();
+verify_csrf_token();
+
+$adminId      = (int) ($_SESSION['user']['id_pengguna'] ?? 0);
+$periodeRaw   = trim((string) ($_POST['periode'] ?? date('Y-m')));
+$jatuhTempoRaw = trim((string) ($_POST['jatuh_tempo'] ?? ''));
+
+$fallback = public_base_path() . '/admin/tagihan.php?periode=' . rawurlencode($periodeRaw);
+
+if (!preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $periodeRaw, $m) || !checkdate((int) $m[2], 1, (int) $m[1])) {
+    redirect_form_result('invalid', $fallback);
 }
 
-$jatuhTempo     = $periode . '-10';
-$kodePeriode    = str_replace('-', '', $periode);
-$statusAktif    = 'aktif';
-$statusTagihan  = 'belum_bayar';
+$periode = $periodeRaw;
+$fallback = public_base_path() . '/admin/tagihan.php?periode=' . rawurlencode($periode);
 
-$stmtPelanggan = $koneksi->prepare(
-    'SELECT p.id_pelanggan, pk.harga_bulanan
-     FROM pelanggan p
-     JOIN paket pk ON pk.id_paket = p.id_paket
-     WHERE p.status_pelanggan = ?
-     ORDER BY p.id_pelanggan ASC'
-);
-if (!$stmtPelanggan) {
-    fwrite(STDERR, "Error: Gagal menyiapkan query pelanggan aktif.\n");
-    exit(1);
+if ($jatuhTempoRaw === '') {
+    $jatuhTempo = $periode . '-20';
+} else {
+    $dtTempo = DateTime::createFromFormat('!Y-m-d', $jatuhTempoRaw);
+    if (!$dtTempo || $dtTempo->format('Y-m-d') !== $jatuhTempoRaw) {
+        redirect_form_result('invalid', $fallback);
+    }
+    $jatuhTempo = $jatuhTempoRaw;
 }
 
-$stmtPelanggan->bind_param('s', $statusAktif);
-$stmtPelanggan->execute();
-$daftarPelanggan = $stmtPelanggan->get_result()->fetch_all(MYSQLI_ASSOC);
-$stmtPelanggan->close();
-
-$jumlahAktif    = count($daftarPelanggan);
-$jumlahBaru     = 0;
-$jumlahDilewati = 0;
-$jumlahGagal    = 0;
-
-$stmtCek = $koneksi->prepare(
-    'SELECT id_tagihan FROM tagihan WHERE id_pelanggan = ? AND periode = ? LIMIT 1'
-);
-$stmtInsert = $koneksi->prepare(
-    'INSERT INTO tagihan (id_pelanggan, no_invoice, periode, jumlah_tagihan, jatuh_tempo, status_tagihan)
-     VALUES (?, ?, ?, ?, ?, ?)'
-);
-
-if (!$stmtCek || !$stmtInsert) {
-    fwrite(STDERR, "Error: Gagal menyiapkan statement pembuatan tagihan.\n");
-    exit(1);
-}
-
-foreach ($daftarPelanggan as $pelanggan) {
-    $idPelanggan = (int) $pelanggan['id_pelanggan'];
-    $nominal     = number_format((float) $pelanggan['harga_bulanan'], 2, '.', '');
-    $noInvoice   = sprintf('INV-%s-%05d', $kodePeriode, $idPelanggan);
-
-    try {
-        $stmtCek->bind_param('is', $idPelanggan, $periode);
-        $stmtCek->execute();
-        $sudahAda = $stmtCek->get_result()->fetch_assoc();
-
-        if ($sudahAda) {
-            $jumlahDilewati++;
-            continue;
-        }
-
-        $stmtInsert->bind_param(
-            'isssss',
-            $idPelanggan,
-            $noInvoice,
-            $periode,
-            $nominal,
-            $jatuhTempo,
-            $statusTagihan
-        );
-        $stmtInsert->execute();
-
-        if ($stmtInsert->affected_rows === 1) {
-            $jumlahBaru++;
-        } else {
-            $jumlahDilewati++;
-        }
-    } catch (mysqli_sql_exception $exception) {
-        if ((int) $exception->getCode() === 1062) {
-            $jumlahDilewati++;
-        } else {
-            $jumlahGagal++;
+function kolom_tagihan_tersedia(mysqli $koneksi): array
+{
+    $cols = [];
+    $res = $koneksi->query('SHOW COLUMNS FROM `tagihan`');
+    if ($res) {
+        while ($row = $res->fetch_assoc()) {
+            if (!empty($row['Field'])) {
+                $cols[strtolower((string) $row['Field'])] = (string) $row['Field'];
+            }
         }
     }
+    return $cols;
 }
 
-$stmtCek->close();
-$stmtInsert->close();
+function kolom_pelanggan_tersedia(mysqli $koneksi): array
+{
+    $cols = [];
+    $res = $koneksi->query('SHOW COLUMNS FROM `pelanggan`');
+    if ($res) {
+        while ($row = $res->fetch_assoc()) {
+            if (!empty($row['Field'])) {
+                $cols[strtolower((string) $row['Field'])] = (string) $row['Field'];
+            }
+        }
+    }
+    return $cols;
+}
 
-// Ambil identitas admin aktif dari tabel pengguna untuk pencatatan log CLI
-$stmtAdmin = $koneksi->prepare(
-    'SELECT id_pengguna FROM pengguna WHERE peran = ? AND status_aktif = 1 ORDER BY id_pengguna ASC LIMIT 1'
-);
-if ($stmtAdmin) {
-    $peranAdmin = 'admin';
-    $stmtAdmin->bind_param('s', $peranAdmin);
-    $stmtAdmin->execute();
-    $rowAdmin = $stmtAdmin->get_result()->fetch_assoc();
-    $stmtAdmin->close();
+try {
+    $colsTagihan   = kolom_tagihan_tersedia($koneksi);
+    $colsPelanggan = kolom_pelanggan_tersedia($koneksi);
 
-    if ($rowAdmin) {
-        $detailLog = sprintf(
-            'Pembuatan tagihan periode %s | Pelanggan aktif: %d | Baru: %d | Dilewati: %d | Gagal: %d',
-            $periode,
-            $jumlahAktif,
-            $jumlahBaru,
-            $jumlahDilewati,
-            $jumlahGagal
-        );
-        try {
+    if (empty($colsTagihan) || !isset($colsTagihan['id_pelanggan']) || !isset($colsTagihan['periode'])) {
+        throw new RuntimeException('Struktur tabel tagihan tidak lengkap.');
+    }
+
+    $whereAktif = '1=1';
+    if (isset($colsPelanggan['status_pelanggan'])) {
+        $whereAktif = "LOWER(COALESCE(p.`{$colsPelanggan['status_pelanggan']}`, '')) IN ('aktif', 'active')";
+    } elseif (isset($colsPelanggan['status'])) {
+        $whereAktif = "LOWER(COALESCE(p.`{$colsPelanggan['status']}`, '')) IN ('aktif', 'active')";
+    }
+
+    $jumlahDibuat = 0;
+
+    form_transaction($koneksi, function () use (
+        $koneksi,
+        $adminId,
+        $periode,
+        $jatuhTempo,
+        $colsTagihan,
+        $whereAktif,
+        &$jumlahDibuat
+    ): void {
+        $sqlCalon = "
+            SELECT p.id_pelanggan, pk.harga_bulanan
+            FROM `pelanggan` p
+            JOIN `paket` pk ON pk.id_paket = p.id_paket
+            WHERE {$whereAktif}
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM `tagihan` t2
+                  WHERE t2.`id_pelanggan` = p.id_pelanggan
+                    AND t2.`periode` = ?
+              )
+            ORDER BY p.id_pelanggan ASC
+        ";
+        $stmtCalon = $koneksi->prepare($sqlCalon);
+        if (!$stmtCalon) {
+            throw new RuntimeException('Gagal menyiapkan query calon tagihan: ' . $koneksi->error);
+        }
+        $stmtCalon->bind_param('s', $periode);
+        $stmtCalon->execute();
+        $calonRows = $stmtCalon->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmtCalon->close();
+
+        if (empty($calonRows)) {
+            return;
+        }
+
+        $insertCols   = [];
+        $placeholders = [];
+        $types        = '';
+
+        $addCol = static function (string $key, string $bindType) use (&$colsTagihan, &$insertCols, &$placeholders, &$types): void {
+            if (isset($colsTagihan[$key])) {
+                $insertCols[]   = '`' . $colsTagihan[$key] . '`';
+                $placeholders[] = '?';
+                $types         .= $bindType;
+            }
+        };
+
+        $addCol('id_pelanggan', 'i');
+        $addCol('no_invoice', 's');
+        $addCol('periode', 's');
+        $addCol('jumlah_tagihan', 's');
+        $addCol('jatuh_tempo', 's');
+        $addCol('status_tagihan', 's');
+
+        if (isset($colsTagihan['created_at'])) {
+            $insertCols[]   = '`' . $colsTagihan['created_at'] . '`';
+            $placeholders[] = 'NOW()';
+        }
+
+        $sqlIns = 'INSERT INTO `tagihan` (' . implode(', ', $insertCols) . ') VALUES (' . implode(', ', $placeholders) . ')';
+        $stmtIns = $koneksi->prepare($sqlIns);
+        if (!$stmtIns) {
+            throw new RuntimeException('Gagal menyiapkan INSERT tagihan: ' . $koneksi->error);
+        }
+
+        $periodeCompact = str_replace('-', '', $periode);
+        $statusAwal     = 'belum_bayar';
+
+        foreach ($calonRows as $row) {
+            $idPelanggan = (int) $row['id_pelanggan'];
+            $nominalDb   = number_format((float) ($row['harga_bulanan'] ?? 0), 2, '.', '');
+            $noInvoice   = 'INV-' . $periodeCompact . '-' . str_pad((string) $idPelanggan, 4, '0', STR_PAD_LEFT);
+
+            $bindVals = [];
+            if (isset($colsTagihan['id_pelanggan'])) {
+                $bindVals[] = $idPelanggan;
+            }
+            if (isset($colsTagihan['no_invoice'])) {
+                $bindVals[] = $noInvoice;
+            }
+            if (isset($colsTagihan['periode'])) {
+                $bindVals[] = $periode;
+            }
+            if (isset($colsTagihan['jumlah_tagihan'])) {
+                $bindVals[] = $nominalDb;
+            }
+            if (isset($colsTagihan['jatuh_tempo'])) {
+                $bindVals[] = $jatuhTempo;
+            }
+            if (isset($colsTagihan['status_tagihan'])) {
+                $bindVals[] = $statusAwal;
+            }
+
+            $stmtIns->bind_param($types, ...$bindVals);
+            if (!$stmtIns->execute()) {
+                $err = $stmtIns->error;
+                $stmtIns->close();
+                throw new RuntimeException('Gagal menyimpan tagihan: ' . $err);
+            }
+            $jumlahDibuat++;
+        }
+        $stmtIns->close();
+
+        if ($jumlahDibuat > 0) {
             catat_log(
                 $koneksi,
-                (int) $rowAdmin['id_pengguna'],
+                $adminId,
                 'buat_tagihan_bulanan',
                 'tagihan',
                 null,
-                $detailLog
+                "Membuat {$jumlahDibuat} tagihan periode {$periode} (jatuh tempo {$jatuhTempo})"
             );
-        } catch (Throwable $exception) {
-            fwrite(STDERR, "Peringatan: Gagal mencatat log aktivitas.\n");
         }
-    }
+    });
+
+    redirect_form_result($jumlahDibuat > 0 ? 'success' : 'empty', $fallback);
+} catch (Throwable $exception) {
+    error_log('buat_bulanan error: ' . $exception->getMessage());
+    redirect_form_result('error', $fallback);
 }
-
-echo "Periode: {$periode}\n";
-echo "Pelanggan aktif: {$jumlahAktif}\n";
-echo "Tagihan baru: {$jumlahBaru}\n";
-echo "Tagihan dilewati: {$jumlahDilewati}\n";
-echo "Gagal: {$jumlahGagal}\n";
-
-exit($jumlahGagal > 0 ? 1 : 0);
