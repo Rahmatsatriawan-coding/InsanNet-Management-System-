@@ -51,6 +51,15 @@ try {
             throw new DomainException('already_completed');
         }
 
+        $transisiDiizinkan = [
+            'terjadwal' => ['process'],
+            'process'   => ['pending', 'completed'],
+            'pending'   => ['process'],
+        ];
+        if (!in_array($statusBaru, $transisiDiizinkan[$tiket['status_tiket']] ?? [], true)) {
+            throw new DomainException('invalid_status');
+        }
+
         // Tiket instalasi dan perbaikan wajib memiliki laporan teknis sebelum completed
         if ($statusBaru === 'completed'
             && in_array($tiket['jenis_tiket'], ['instalasi', 'perbaikan'], true)) {

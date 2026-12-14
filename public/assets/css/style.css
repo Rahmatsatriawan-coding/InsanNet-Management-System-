@@ -45,3 +45,43 @@ body {
     width: 150px;
   }
 }
+
+/* ===== Pesan error form ===== */
+.pesan-error {
+  color: #a12a1a;
+  font-size: .85rem;
+  margin: -8px 0 10px;
+}
+.is-invalid {
+  border-color: #a12a1a !important;
+}
+
+.btn-mini,
+.btn-kirim,
+.btn-odp,
+.btn-lokasi,
+button,
+.form-control,
+.form-select {
+  min-height: 40px;
+}
+
+.tabel-box {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 767.98px) {
+  .menu-sales {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .menu-sales a {
+    white-space: nowrap;
+  }
+
+  .card-sales.wrap-lebar {
+    margin: 0;
+    border-radius: 0;
+  }
+}
