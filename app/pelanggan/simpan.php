@@ -9,7 +9,6 @@ require_once dirname(__DIR__) . '/config/database.php';
 require_role('sales');
 require_form_post();
 
-
 // id_sales selalu dari session, tidak dari POST/GET
 $idSales  = (int) $_SESSION['user']['id_pengguna'];
 $fallback = public_base_path() . '/sales/registrasi.php';
@@ -30,11 +29,11 @@ if ($nama === '') {
     $errors[] = 'Nama pelanggan terlalu panjang (maks 100 karakter).';
 }
 
-// Format nomor HP: 8–20 digit, boleh diawali +
+// Format nomor HP: 8-20 digit, boleh diawali +
 if ($noHp === '') {
     $errors[] = 'Nomor HP wajib diisi.';
 } elseif (!preg_match('/^\+?[\d\s\-]{8,20}$/', $noHp)) {
-    $errors[] = 'Nomor HP tidak valid (8–20 digit, boleh diawali +).';
+    $errors[] = 'Nomor HP tidak valid (8-20 digit, boleh diawali +).';
 }
 
 if ($alamat === '') {
@@ -69,9 +68,9 @@ if (!$resPaket || (int) $resPaket['status_aktif'] !== 1) {
     redirect_form_result('invalid', $fallback);
 }
 
-// Validasi ODP aktif di database
+// Validasi ODP di database (tabel `odp` tidak memiliki kolom `status_aktif`)
 $stmtOdp = $koneksi->prepare(
-    'SELECT id_odp, status_aktif FROM odp WHERE id_odp = ? LIMIT 1'
+    'SELECT id_odp, kapasitas_port, jumlah_tarikan FROM odp WHERE id_odp = ? LIMIT 1'
 );
 if (!$stmtOdp) {
     redirect_form_result('error', $fallback);
@@ -81,7 +80,7 @@ $stmtOdp->execute();
 $resOdp = $stmtOdp->get_result()->fetch_assoc();
 $stmtOdp->close();
 
-if (!$resOdp || (int) $resOdp['status_aktif'] !== 1) {
+if (!$resOdp) {
     redirect_form_result('invalid', $fallback);
 }
 
@@ -132,6 +131,9 @@ if ($adaUpload) {
     }
 
     $uploadDir = dirname(__DIR__, 2) . '/public/uploads/';
+    if (!is_dir($uploadDir)) {
+        @mkdir($uploadDir, 0755, true);
+    }
     if (!is_dir($uploadDir)) {
         redirect_form_result('upload_error', $fallback);
     }

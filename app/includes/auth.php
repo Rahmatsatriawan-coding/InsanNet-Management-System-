@@ -1,47 +1,8 @@
 <?php
+// Sesi, token CSRF, dan pengecekan login/peran. Di-include oleh semua halaman.
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    $httpsEnabled = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-    session_set_cookie_params([
-        'httponly' => true,
-        'secure' => $httpsEnabled,
-        'samesite' => 'Lax',
-    ]);
+if (session_status() === PHP_SESSION_NONE) {
     session_start();
-}
-
-function require_login(): void
-{
-    if (empty($_SESSION['user']['id_pengguna'])) {
-        header('Location: ' . public_base_path() . '/login.html');
-        exit;
-    }
-}
-
-function project_base_path(): string
-{
-    $scriptPath = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
-    if (preg_match('~^(.*?)/(?:public|app)(?:/|$)~', $scriptPath, $matches)) {
-        return $matches[1];
-    }
-
-    return '';
-}
-
-function public_base_path(): string
-{
-    return project_base_path() . '/public';
-}
-
-function require_role(string ...$allowedRoles): void
-{
-    require_login();
-
-    $role = $_SESSION['user']['peran'] ?? '';
-    if (!in_array($role, $allowedRoles, true)) {
-        http_response_code(403);
-        exit('403 - Anda tidak memiliki hak akses untuk halaman ini.');
-    }
 }
 
 function csrf_token(): string
@@ -49,23 +10,61 @@ function csrf_token(): string
     if (empty($_SESSION['csrf_token'])) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
-
     return $_SESSION['csrf_token'];
 }
 
 function verify_csrf_token(): void
 {
-    $submittedToken = $_POST['csrf_token'] ?? '';
-    $sessionToken = $_SESSION['csrf_token'] ?? '';
-
-    if (!is_string($submittedToken) || !is_string($sessionToken)
-        || $sessionToken === '' || !hash_equals($sessionToken, $submittedToken)) {
+    $kirim  = $_POST['csrf_token'] ?? '';
+    $simpan = $_SESSION['csrf_token'] ?? '';
+    if (!is_string($kirim) || $simpan === '' || !hash_equals($simpan, $kirim)) {
         http_response_code(403);
         exit('403 - Token formulir tidak valid. Muat ulang halaman dan coba lagi.');
     }
 }
 
-function escape_html(?string $value): string
+function sudah_login(): bool
 {
-    return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    return !empty($_SESSION['user']['id_pengguna']);
+}
+
+// Alamat login absolut, dihitung dari lokasi skrip (aman untuk folder mana pun).
+function url_login(): string
+{
+    $skrip = $_SERVER['SCRIPT_NAME'] ?? '';
+    $pos   = strpos($skrip, '/public/');
+    $dasar = $pos !== false ? substr($skrip, 0, $pos + strlen('/public/')) : '/';
+    return $dasar . 'login.php';
+}
+
+// Dipanggil di baris pertama halaman terproteksi.
+// Menerima satu peran ('admin') atau daftar (['admin', 'sales']).
+function require_role($roles): void
+{
+    if (!sudah_login()) {
+        header('Location: ' . url_login());
+        exit;
+    }
+    $roles = (array) $roles;
+    if (!in_array($_SESSION['user']['peran'] ?? '', $roles, true)) {
+        http_response_code(403);
+        exit('403 - Akses ditolak.');
+    }
+}
+function public_base_path(): string
+{
+    $skrip = $_SERVER['SCRIPT_NAME'] ?? '';
+    $pos   = strpos($skrip, '/public/');
+    if ($pos !== false) {
+        return substr($skrip, 0, $pos + strlen('/public'));
+    }
+
+    // Jika diakses dari dalam folder proyek (misal /InsanNet-GitHub-Review/app/...)
+    $dasar = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+    $posApp = strpos($dasar, '/app');
+    if ($posApp !== false) {
+        return substr($dasar, 0, $posApp) . '/public';
+    }
+
+    return '/public';
 }

@@ -3,7 +3,7 @@
 require_once dirname(__DIR__) . '/includes/auth.php';
 require_once dirname(__DIR__) . '/config/database.php';
 
-require_role('admin', 'sales');
+require_role(['admin', 'sales']);
 
 function validasi_periode_tagihan(string $periode): bool
 {
@@ -151,7 +151,6 @@ function laporan_bulanan(mysqli $koneksi, string $periode): array
         return $hasil;
     }
 
-    // Agregasi tagihan dan pembayaran dipisah agar tidak terjadi duplikasi nominal akibat JOIN
     $stmtTagihan = $koneksi->prepare(
         "SELECT
              COUNT(*) AS total_tagihan,
@@ -358,7 +357,6 @@ if ($roleAktif === 'sales') {
         exit('403 - Anda tidak memiliki hak akses untuk data ini.');
     }
 
-    // Identitas sales selalu dari session, tidak dari GET/POST
     $daftarTagihanSales = tagihan_sales($koneksi, $idUserAktif);
 } elseif ($roleAktif === 'admin') {
     $aksiDiminta = (string) ($_GET['aksi'] ?? '');

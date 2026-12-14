@@ -9,234 +9,328 @@ require_role('teknisi');
 require_form_post();
 verify_csrf_token();
 
-$fallback   = public_base_path() . '/teknisi/tugas.php';
-$idTeknisi  = (int) $_SESSION['user']['id_pengguna'];
-$idTiket    = filter_var($_POST['id_tiket'] ?? ($_POST['id'] ?? null), FILTER_VALIDATE_INT);
-$redamanRaw = trim((string) ($_POST['redaman_dbm'] ?? ($_POST['redaman'] ?? '')));
+$idTeknisi = (int) (
+    $_SESSION['user']['id_pengguna']
+    ?? $_SESSION['user']['id_user']
+    ?? $_SESSION['user']['id']
+    ?? 0
+);
+
+$idTiketRaw = $_POST['id_tiket'] ?? null;
+$idTiket    = filter_var($idTiketRaw, FILTER_VALIDATE_INT);
+$fallbackId = ($idTiket !== false && $idTiket !== null && $idTiket > 0) ? (int) $idTiket : 1;
+$fallback   = public_base_path() . '/teknisi/data_teknis.php?id_tiket=' . $fallbackId;
+
+if ($idTeknisi < 1) {
+    http_response_code(403);
+    exit('403 - Sesi teknisi tidak valid.');
+}
+
+if ($idTiket === false || $idTiket === null || $idTiket < 1) {
+    redirect_form_result('invalid', $fallback);
+}
+
+$redamanRaw = trim((string) ($_POST['redaman_dbm'] ?? ''));
+$redaman    = filter_var($redamanRaw, FILTER_VALIDATE_FLOAT);
 $portOdp    = trim((string) ($_POST['port_odp'] ?? ''));
 $snOnu      = trim((string) ($_POST['sn_onu'] ?? ''));
 $catatan    = trim((string) ($_POST['catatan'] ?? ''));
 
-$redaman = $redamanRaw === '' ? false : filter_var($redamanRaw, FILTER_VALIDATE_FLOAT);
-$validRedaman = $redaman !== false && is_finite($redaman) && $redaman >= -40 && $redaman <= 0;
-
-if ($idTiket === false || $idTiket === null || $idTiket < 1
-    || !$validRedaman
+if (
+    $redaman === false
+    || is_nan($redaman)
+    || is_infinite($redaman)
+    || $redaman < -40.0
+    || $redaman > 0.0
+    || $portOdp === ''
     || !form_text_length_valid($portOdp, 10)
+    || $snOnu === ''
     || !form_text_length_valid($snOnu, 50)
-    || !form_text_length_valid($catatan, 2000)) {
+) {
     redirect_form_result('invalid', $fallback);
 }
 
-$redamanDb = round((float) $redaman, 2);
-$portOdpDb = $portOdp === '' ? null : $portOdp;
-$snOnuDb   = $snOnu === '' ? null : $snOnu;
-$catatanDb = $catatan === '' ? null : $catatan;
-
-// Pastikan tiket ada, milik teknisi yang login, dan belum memiliki laporan
 $stmtTiket = $koneksi->prepare(
-    'SELECT id_tiket, id_petugas, jenis_tiket
+    'SELECT id_tiket, id_petugas
      FROM tiket
      WHERE id_tiket = ?
      LIMIT 1'
 );
 if (!$stmtTiket) {
+    error_log('laporan_simpan prepare tiket gagal: ' . $koneksi->error);
     redirect_form_result('error', $fallback);
 }
 $stmtTiket->bind_param('i', $idTiket);
 $stmtTiket->execute();
-$tiket = $stmtTiket->get_result()->fetch_assoc();
+$tiketRow = $stmtTiket->get_result()->fetch_assoc();
 $stmtTiket->close();
 
-if (!$tiket) {
+if (!$tiketRow) {
     redirect_form_result('not_found', $fallback);
 }
 
-if ((int) ($tiket['id_petugas'] ?? 0) !== $idTeknisi) {
+$idPetugasTiket = (int) ($tiketRow['id_petugas'] ?? 0);
+if ($idPetugasTiket > 0 && $idPetugasTiket !== $idTeknisi) {
     http_response_code(403);
-    exit('403 - Anda tidak memiliki akses untuk mengirim laporan tiket ini.');
+    exit('403 - Anda tidak memiliki akses ke tiket ini.');
 }
 
-$stmtCek = $koneksi->prepare('SELECT id_laporan FROM laporan_teknis WHERE id_tiket = ? LIMIT 1');
-if (!$stmtCek) {
-    redirect_form_result('error', $fallback);
+$stmtCekLap = $koneksi->prepare(
+    'SELECT id_laporan
+     FROM laporan_teknis
+     WHERE id_tiket = ?
+     LIMIT 1'
+);
+if ($stmtCekLap) {
+    $stmtCekLap->bind_param('i', $idTiket);
+    $stmtCekLap->execute();
+    $adaLap = $stmtCekLap->get_result()->fetch_assoc();
+    $stmtCekLap->close();
+    if ($adaLap) {
+        redirect_form_result('duplicate_report', $fallback);
+    }
 }
-$stmtCek->bind_param('i', $idTiket);
-$stmtCek->execute();
-$sudahAda = $stmtCek->get_result()->fetch_assoc();
-$stmtCek->close();
 
-if ($sudahAda) {
-    redirect_form_result('duplicate_report', $fallback);
-}
-
-function proses_upload_foto_laporan(?array $file, string $uploadDir): ?string
+function simpan_foto_teknis(string $fieldName, string $prefix, string $targetDir): string
 {
-    if ($file === null || !isset($file['error']) || $file['error'] === UPLOAD_ERR_NO_FILE) {
+    if (!isset($_FILES[$fieldName]) || !is_array($_FILES[$fieldName])) {
+        throw new DomainException('invalid');
+    }
+
+    $file    = $_FILES[$fieldName];
+    $errCode = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+
+    if ($errCode === UPLOAD_ERR_INI_SIZE || $errCode === UPLOAD_ERR_FORM_SIZE) {
+        throw new DomainException('upload_too_large');
+    }
+    if ($errCode !== UPLOAD_ERR_OK) {
+        throw new DomainException('upload_error');
+    }
+
+    $size = (int) ($file['size'] ?? 0);
+    if ($size <= 0) {
+        throw new DomainException('upload_error');
+    }
+    if ($size > 2 * 1024 * 1024) {
+        throw new DomainException('upload_too_large');
+    }
+
+    $tmpName = (string) ($file['tmp_name'] ?? '');
+    if ($tmpName === '' || !is_uploaded_file($tmpName)) {
+        throw new DomainException('upload_error');
+    }
+
+    $mime = '';
+    if (function_exists('finfo_open')) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        if ($finfo) {
+            $detected = finfo_file($finfo, $tmpName);
+            finfo_close($finfo);
+            if (is_string($detected)) {
+                $mime = strtolower($detected);
+            }
+        }
+    }
+    if ($mime === '' && function_exists('exif_imagetype')) {
+        $imgType = @exif_imagetype($tmpName);
+        if ($imgType === IMAGETYPE_JPEG) {
+            $mime = 'image/jpeg';
+        } elseif ($imgType === IMAGETYPE_PNG) {
+            $mime = 'image/png';
+        }
+    }
+
+    $allowedMime = [
+        'image/jpeg' => 'jpg',
+        'image/jpg'  => 'jpg',
+        'image/png'  => 'png',
+    ];
+    if (!isset($allowedMime[$mime])) {
+        throw new DomainException('upload_invalid_type');
+    }
+
+    if (!is_dir($targetDir) && !@mkdir($targetDir, 0775, true)) {
+        throw new RuntimeException('Gagal membuat direktori upload: ' . $targetDir);
+    }
+
+    $ext      = $allowedMime[$mime];
+    $randHex  = bin2hex(random_bytes(6));
+    $fileName = $prefix . '_' . time() . '_' . $randHex . '.' . $ext;
+    $destPath = rtrim($targetDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $fileName;
+
+    if (!@move_uploaded_file($tmpName, $destPath)) {
+        throw new RuntimeException('Gagal memindahkan berkas upload ke: ' . $destPath);
+    }
+
+    return 'uploads/' . $fileName;
+}
+
+function kolom_laporan_teknis(mysqli $koneksi): array
+{
+    $cols = [];
+    $res = $koneksi->query('SHOW COLUMNS FROM `laporan_teknis`');
+    if ($res) {
+        while ($row = $res->fetch_assoc()) {
+            if (!empty($row['Field'])) {
+                $cols[strtolower((string) $row['Field'])] = (string) $row['Field'];
+            }
+        }
+    }
+    return $cols;
+}
+
+function status_tiket_selesai_valid(mysqli $koneksi): ?string
+{
+    $res = $koneksi->query("SHOW COLUMNS FROM `tiket` LIKE 'status_tiket'");
+    if (!$res || $res->num_rows === 0) {
+        return null;
+    }
+    $col = $res->fetch_assoc();
+    $typeStr = (string) ($col['Type'] ?? '');
+
+    if (stripos($typeStr, 'enum(') === 0) {
+        preg_match_all("/'((?:\\\\'|[^'])*)'/", $typeStr, $matches);
+        $allowed = array_map(
+            static fn(string $v): string => strtolower(stripslashes($v)),
+            $matches[1] ?? []
+        );
+        if (empty($allowed)) {
+            return null;
+        }
+        foreach (['selesai', 'completed', 'done'] as $cand) {
+            if (in_array($cand, $allowed, true)) {
+                return $cand;
+            }
+        }
         return null;
     }
 
-    if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
-        throw new DomainException('upload_too_large');
-    }
-
-    if ($file['error'] !== UPLOAD_ERR_OK) {
-        throw new DomainException('upload_error');
-    }
-
-    $maxBytes = 2 * 1024 * 1024;
-    if ((int) $file['size'] > $maxBytes) {
-        throw new DomainException('upload_too_large');
-    }
-
-    $ekstensiAsli      = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));
-    $ekstensiDiizinkan = ['jpg', 'jpeg', 'png'];
-    if (!in_array($ekstensiAsli, $ekstensiDiizinkan, true)) {
-        throw new DomainException('upload_invalid_type');
-    }
-
-    $tmpPath = (string) $file['tmp_name'];
-    if (!is_uploaded_file($tmpPath)) {
-        throw new DomainException('upload_error');
-    }
-
-    // Validasi MIME type dari isi file, bukan dari nama/header browser
-    $mimeType      = mime_content_type($tmpPath);
-    $mimeDiizinkan = ['image/jpeg', 'image/png'];
-    if (!in_array($mimeType, $mimeDiizinkan, true)) {
-        throw new DomainException('upload_invalid_type');
-    }
-
-    $pemetaanMime = [
-        'image/jpeg' => ['jpg', 'jpeg'],
-        'image/png'  => ['png'],
-    ];
-    if (!in_array($ekstensiAsli, $pemetaanMime[$mimeType] ?? [], true)) {
-        throw new DomainException('upload_invalid_type');
-    }
-
-    if (!is_dir($uploadDir)) {
-        throw new DomainException('upload_error');
-    }
-
-    // Nama file acak agar tidak bentrok dan tidak memakai nama asli pengguna
-    $namaAcak   = bin2hex(random_bytes(16)) . '.' . $ekstensiAsli;
-    $pathTujuan = $uploadDir . $namaAcak;
-
-    if (!move_uploaded_file($tmpPath, $pathTujuan)) {
-        throw new DomainException('upload_error');
-    }
-
-    return $namaAcak;
+    return 'selesai';
 }
 
-$uploadDir     = dirname(__DIR__, 2) . '/public/uploads/';
-$uploadedFiles = [];
-$fotoModem     = null;
-$fotoSpeedtest = null;
+$publicDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'public';
+$uploadDir = $publicDir . DIRECTORY_SEPARATOR . 'uploads';
+$pathModem = null;
+$pathSpeed = null;
 
 try {
-    $fotoModem = proses_upload_foto_laporan($_FILES['foto_modem'] ?? null, $uploadDir);
-    if ($fotoModem !== null) {
-        $uploadedFiles[] = $uploadDir . $fotoModem;
+    $pathModem = simpan_foto_teknis('foto_modem', 'modem_tkt' . $idTiket, $uploadDir);
+    $pathSpeed = simpan_foto_teknis('foto_speedtest', 'speed_tkt' . $idTiket, $uploadDir);
+
+    $cols = kolom_laporan_teknis($koneksi);
+    if (empty($cols)) {
+        throw new RuntimeException('Tabel laporan_teknis tidak ditemukan atau tidak memiliki kolom.');
     }
 
-    $fotoSpeedtest = proses_upload_foto_laporan($_FILES['foto_speedtest'] ?? null, $uploadDir);
-    if ($fotoSpeedtest !== null) {
-        $uploadedFiles[] = $uploadDir . $fotoSpeedtest;
-    }
+    $redamanNum = (float) $redaman;
+    $statusNext = status_tiket_selesai_valid($koneksi);
 
     form_transaction($koneksi, function () use (
         $koneksi,
+        $cols,
         $idTeknisi,
         $idTiket,
-        $redamanDb,
-        $portOdpDb,
-        $snOnuDb,
-        $fotoModem,
-        $fotoSpeedtest,
-        $catatanDb
+        $redamanNum,
+        $portOdp,
+        $snOnu,
+        $pathModem,
+        $pathSpeed,
+        $catatan,
+        $statusNext
     ): void {
-        $stmtLock = $koneksi->prepare(
-            'SELECT id_tiket, id_petugas FROM tiket WHERE id_tiket = ? LIMIT 1 FOR UPDATE'
-        );
-        if (!$stmtLock) {
-            throw new RuntimeException('Gagal mengunci data tiket.');
-        }
-        $stmtLock->bind_param('i', $idTiket);
-        $stmtLock->execute();
-        $tiketLock = $stmtLock->get_result()->fetch_assoc();
-        $stmtLock->close();
+        $insertCols   = [];
+        $placeholders = [];
+        $types        = '';
+        $params       = [];
 
-        if (!$tiketLock || (int) ($tiketLock['id_petugas'] ?? 0) !== $idTeknisi) {
-            throw new DomainException('forbidden');
+        $addCol = static function (string $colKey, string $type, $val) use (&$cols, &$insertCols, &$placeholders, &$types, &$params): void {
+            if (isset($cols[$colKey])) {
+                $insertCols[]   = '`' . $cols[$colKey] . '`';
+                $placeholders[] = '?';
+                $types         .= $type;
+                $params[]       = $val;
+            }
+        };
+
+        $addCol('id_tiket', 'i', $idTiket);
+        $addCol('id_petugas', 'i', $idTeknisi);
+        $addCol('redaman_dbm', 'd', $redamanNum);
+        $addCol('port_odp', 's', $portOdp);
+        $addCol('sn_onu', 's', $snOnu);
+        $addCol('foto_modem', 's', $pathModem);
+        $addCol('foto_speedtest', 's', $pathSpeed);
+        $addCol('catatan', 's', $catatan);
+
+        if (isset($cols['created_at'])) {
+            $insertCols[]   = '`' . $cols['created_at'] . '`';
+            $placeholders[] = 'NOW()';
         }
 
-        $stmtCekUlang = $koneksi->prepare('SELECT id_laporan FROM laporan_teknis WHERE id_tiket = ? LIMIT 1');
-        if (!$stmtCekUlang) {
-            throw new RuntimeException('Gagal memeriksa duplikasi laporan.');
-        }
-        $stmtCekUlang->bind_param('i', $idTiket);
-        $stmtCekUlang->execute();
-        $duplikat = $stmtCekUlang->get_result()->fetch_assoc();
-        $stmtCekUlang->close();
-
-        if ($duplikat) {
-            throw new DomainException('duplicate_report');
+        if (empty($insertCols)) {
+            throw new RuntimeException('Tidak ada kolom yang cocok untuk INSERT laporan_teknis.');
         }
 
-        $stmtInsert = $koneksi->prepare(
-            'INSERT INTO laporan_teknis
-             (id_tiket, redaman_dbm, port_odp, sn_onu, foto_modem, foto_speedtest, catatan)
-             VALUES (?, ?, ?, ?, ?, ?, ?)'
-        );
-        if (!$stmtInsert) {
-            throw new RuntimeException('Gagal menyiapkan penyimpanan laporan teknis.');
+        $sqlIns = 'INSERT INTO `laporan_teknis` (' . implode(', ', $insertCols) . ') VALUES (' . implode(', ', $placeholders) . ')';
+        $stmtIns = $koneksi->prepare($sqlIns);
+        if (!$stmtIns) {
+            throw new RuntimeException('Prepare INSERT laporan_teknis gagal: ' . $koneksi->error);
         }
-        $stmtInsert->bind_param(
-            'idsssss',
-            $idTiket,
-            $redamanDb,
-            $portOdpDb,
-            $snOnuDb,
-            $fotoModem,
-            $fotoSpeedtest,
-            $catatanDb
-        );
-        if (!$stmtInsert->execute()) {
-            $stmtInsert->close();
-            throw new RuntimeException('Gagal menyimpan laporan teknis.');
+
+        if ($types !== '') {
+            $stmtIns->bind_param($types, ...$params);
         }
-        $idLaporanBaru = (int) $koneksi->insert_id;
-        $stmtInsert->close();
+
+        if (!$stmtIns->execute()) {
+            $errMsg = $stmtIns->error;
+            $stmtIns->close();
+            throw new RuntimeException('Execute INSERT laporan_teknis gagal: ' . $errMsg);
+        }
+        $stmtIns->close();
+
+        if ($statusNext !== null) {
+            $stmtUpd = $koneksi->prepare(
+                'UPDATE `tiket`
+                 SET `status_tiket` = ?
+                 WHERE `id_tiket` = ?
+                 LIMIT 1'
+            );
+            if ($stmtUpd) {
+                $stmtUpd->bind_param('si', $statusNext, $idTiket);
+                if (!$stmtUpd->execute()) {
+                    $errUpd = $stmtUpd->error;
+                    $stmtUpd->close();
+                    throw new RuntimeException('Execute UPDATE tiket gagal: ' . $errUpd);
+                }
+                $stmtUpd->close();
+            }
+        }
 
         catat_log(
             $koneksi,
             $idTeknisi,
             'simpan_laporan_teknis',
-            'laporan_teknis',
-            $idLaporanBaru,
-            'Menyimpan laporan teknis untuk tiket #' . $idTiket . ' (redaman: ' . $redamanDb . ' dBm)'
+            'tiket',
+            $idTiket,
+            'Menyimpan data teknis tiket #' . $idTiket . ' (ODP: ' . $portOdp . ', ONU: ' . $snOnu . ')'
         );
     });
 
     redirect_form_result('success', $fallback);
 } catch (DomainException $exception) {
-    foreach ($uploadedFiles as $path) {
-        if (file_exists($path)) {
-            @unlink($path);
-        }
+    if ($pathModem && is_file($publicDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $pathModem))) {
+        @unlink($publicDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $pathModem));
     }
-    if ($exception->getMessage() === 'forbidden') {
-        http_response_code(403);
-        exit('403 - Anda tidak memiliki akses untuk mengirim laporan tiket ini.');
+    if ($pathSpeed && is_file($publicDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $pathSpeed))) {
+        @unlink($publicDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $pathSpeed));
     }
     redirect_form_result($exception->getMessage(), $fallback);
 } catch (Throwable $exception) {
-    foreach ($uploadedFiles as $path) {
-        if (file_exists($path)) {
-            @unlink($path);
-        }
+    error_log('laporan_simpan error: ' . $exception->getMessage());
+    if ($pathModem && is_file($publicDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $pathModem))) {
+        @unlink($publicDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $pathModem));
+    }
+    if ($pathSpeed && is_file($publicDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $pathSpeed))) {
+        @unlink($publicDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $pathSpeed));
     }
     redirect_form_result('error', $fallback);
 }

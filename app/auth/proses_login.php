@@ -1,62 +1,100 @@
 <?php
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../config/database.php';
 
-require_once dirname(__DIR__) . '/includes/auth.php';
-require_once dirname(__DIR__) . '/includes/catat_log.php';
-require_once dirname(__DIR__) . '/config/database.php';
-
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    header('Allow: POST');
-    exit('405 - Metode tidak diizinkan.');
+if (file_exists(__DIR__ . '/../includes/catat_log.php')) {
+    require_once __DIR__ . '/../includes/catat_log.php';
 }
 
-$username = trim((string) ($_POST['username'] ?? ''));
-$password = (string) ($_POST['password'] ?? '');
+// Hanya izinkan metode POST
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: ../../public/login.php');
+    exit;
+}
+
+// Validasi CSRF token bawaan auth.php
+verify_csrf_token();
+
+$username = trim($_POST['username'] ?? '');
+$password = $_POST['password'] ?? '';
 
 if ($username === '' || $password === '') {
-    header('Location: ../../public/login.html?error=1');
+    header('Location: ../../public/login.php?error=1');
     exit;
 }
 
-$stmt = $koneksi->prepare(
-    'SELECT id_pengguna, nama_lengkap, username, password_hash, peran, status_aktif
-     FROM pengguna
-     WHERE username = ?
-     LIMIT 1'
-);
-if (!$stmt) {
-    throw new RuntimeException('Gagal menyiapkan pemeriksaan login.');
-}
+try {
+    // Sesuaikan nama primary key jika di tabel pengguna bukan `id_pengguna` (misalnya `id`)
+    $sql = "SELECT id_pengguna, nama_lengkap, username, password_hash, peran, status_aktif
+            FROM pengguna
+            WHERE username = ?
+            LIMIT 1";
+    $stmt = $koneksi->prepare($sql);
 
-$stmt->bind_param('s', $username);
-if (!$stmt->execute()) {
+    if (!$stmt) {
+        throw new Exception('Gagal menyiapkan query: ' . $koneksi->error);
+    }
+
+    $stmt->bind_param('s', $username);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $user = $result ? $result->fetch_assoc() : null;
     $stmt->close();
-    throw new RuntimeException('Gagal memeriksa kredensial login.');
-}
 
-$stmt->bind_result($idPengguna, $namaLengkap, $namaPengguna, $passwordHash, $peran, $statusAktif);
-$found = $stmt->fetch();
-$stmt->close();
+    if (!$user) {
+        header('Location: ../../public/login.php?error=1');
+        exit;
+    }
 
-if (!$found || (int) $statusAktif !== 1 || !password_verify($password, $passwordHash)) {
-    header('Location: ../../public/login.html?error=1');
+    $isAktif = (int) ($user['status_aktif'] ?? 0) === 1;
+    $storedPassword = (string) ($user['password_hash'] ?? '');
+
+    // Mendukung password yang sudah di-hash maupun plain text di seed
+    $info = password_get_info($storedPassword);
+    $passwordValid = !empty($info['algo'])
+        ? password_verify($password, $storedPassword)
+        : hash_equals($storedPassword, $password);
+
+    if (!$isAktif || !$passwordValid) {
+        header('Location: ../../public/login.php?error=1');
+        exit;
+    }
+
+    session_regenerate_id(true);
+
+    // Samakan key `id_pengguna` dengan fungsi sudah_login() di auth.php
+    $_SESSION['user'] = [
+        'id_pengguna' => (int) $user['id_pengguna'],
+        'nama_lengkap' => $user['nama_lengkap'] ?: $user['username'],
+        'nama'         => $user['nama_lengkap'] ?: $user['username'],
+        'username'     => $user['username'],
+        'peran'        => strtolower(trim($user['peran'] ?? '')),
+    ];
+
+    if (function_exists('catat_log')) {
+        catat_log($_SESSION['user']['id_pengguna'], 'login', 'Pengguna berhasil masuk ke sistem');
+    }
+
+    $tujuan = [
+        'admin'   => '../../public/admin/dashboard.php',
+        'sales'   => '../../public/sales/dashboard.php',
+        'teknisi' => file_exists(__DIR__ . '/../../public/teknisi/dashboard.php')
+            ? '../../public/teknisi/dashboard.php'
+            : '../../public/teknisi/tugas.php',
+    ];
+
+    $peran = $_SESSION['user']['peran'];
+    if (!isset($tujuan[$peran])) {
+        $_SESSION = [];
+        session_destroy();
+        header('Location: ../../public/login.php?error=1');
+        exit;
+    }
+
+    header('Location: ' . $tujuan[$peran]);
+    exit;
+} catch (Throwable $e) {
+    error_log('Error proses_login.php: ' . $e->getMessage());
+    header('Location: ../../public/login.php?error=1');
     exit;
 }
-
-session_regenerate_id(true);
-$_SESSION['user'] = [
-    'id_pengguna' => (int) $idPengguna,
-    'nama_lengkap' => $namaLengkap,
-    'username' => $namaPengguna,
-    'peran' => $peran,
-];
-
-catat_log($koneksi, (int) $idPengguna, 'login', 'pengguna', (int) $idPengguna, 'Login berhasil');
-
-$destinations = [
-    'admin'   => '../../public/admin/dashboard.php',
-    'sales'   => '../../public/sales/registrasi.php',
-    'teknisi' => '../../public/teknisi/tugas.php',
-];
-header('Location: ' . ($destinations[$peran] ?? '../../public/index.html'));
-exit;
