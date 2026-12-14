@@ -10,7 +10,7 @@ require_role('admin');
 require_form_post();
 verify_csrf_token();
 
-$fallback = public_base_path() . '/admin/dashboard.html';
+$fallback = public_base_path() . '/admin/dashboard.php';
 $currentUserId = (int) $_SESSION['user']['id_pengguna'];
 $action = (string) ($_POST['action'] ?? '');
 
@@ -36,7 +36,8 @@ if ($action === 'deactivate') {
         redirect_form_result('success', $fallback);
     } catch (DomainException $exception) {
         redirect_form_result('not_found', $fallback);
-    } catch (mysqli_sql_exception $exception) {
+    } catch (Throwable $exception) {
+        error_log('Gagal menonaktifkan ODP: ' . $exception->getMessage());
         redirect_form_result('error', $fallback);
     }
 }
@@ -63,10 +64,12 @@ $kapasitas = $kapasitasText === '' ? null : filter_var($kapasitasText, FILTER_VA
 $tarikan = $tarikanText === '' ? null : filter_var($tarikanText, FILTER_VALIDATE_INT);
 $date = $tanggal === '' ? null : DateTime::createFromFormat('!Y-m-d', $tanggal);
 $validDate = $tanggal === '' || ($date && $date->format('Y-m-d') === $tanggal);
+$tanggalDb = $tanggal === '' ? null : $tanggal;
 $validCoordinates = ($latitudeText === '' || ($latitude !== false && $latitude >= -90 && $latitude <= 90))
     && ($longitudeText === '' || ($longitude !== false && $longitude >= -180 && $longitude <= 180));
 $validCounts = ($kapasitasText === '' || ($kapasitas !== false && $kapasitas >= 0))
-    && ($tarikanText === '' || ($tarikan !== false && $tarikan >= 0));
+    && ($tarikanText === '' || ($tarikan !== false && $tarikan >= 0))
+    && ($kapasitasText === '' || $tarikanText === '' || ($kapasitas !== false && $tarikan !== false && $tarikan <= $kapasitas));
 $valid = $nama !== ''
     && form_text_length_valid($nama, 100)
     && form_text_length_valid($wilayah, 50)
@@ -86,6 +89,10 @@ if ($action === 'update' && ambil_odp($koneksi, $editId) === null) {
     redirect_form_result('not_found', $fallback);
 }
 
+$wilayahDb = $wilayah === '' ? null : $wilayah;
+$alamatDb = $alamat === '' ? null : $alamat;
+$keteranganDb = $keterangan === '' ? null : $keterangan;
+
 try {
     form_transaction($koneksi, function () use (
         $koneksi,
@@ -93,14 +100,14 @@ try {
         $action,
         $editId,
         $nama,
-        $wilayah,
-        $alamat,
+        $wilayahDb,
+        $alamatDb,
         $latitude,
         $longitude,
         $kapasitas,
         $tarikan,
-        $keterangan,
-        $tanggal,
+        $keteranganDb,
+        $tanggalDb,
         $statusAktif
     ): void {
         if ($action === 'create') {
@@ -114,14 +121,14 @@ try {
                 'isssddiissi',
                 $currentUserId,
                 $nama,
-                $wilayah,
-                $alamat,
+                $wilayahDb,
+                $alamatDb,
                 $latitude,
                 $longitude,
                 $kapasitas,
                 $tarikan,
-                $keterangan,
-                $tanggal,
+                $keteranganDb,
+                $tanggalDb,
                 $statusAktif
             );
             $stmt->execute();
@@ -139,14 +146,14 @@ try {
         $stmt->bind_param(
             'sssddiissii',
             $nama,
-            $wilayah,
-            $alamat,
+            $wilayahDb,
+            $alamatDb,
             $latitude,
             $longitude,
             $kapasitas,
             $tarikan,
-            $keterangan,
-            $tanggal,
+            $keteranganDb,
+            $tanggalDb,
             $statusAktif,
             $editId
         );
@@ -156,5 +163,12 @@ try {
     });
     redirect_form_result('success', $fallback);
 } catch (mysqli_sql_exception $exception) {
+    if ((int) $exception->getCode() === 1062) {
+        redirect_form_result('duplicate', $fallback);
+    }
+    error_log('Gagal menyimpan ODP: ' . $exception->getMessage());
+    redirect_form_result('error', $fallback);
+} catch (Throwable $exception) {
+    error_log('Gagal menyimpan ODP: ' . $exception->getMessage());
     redirect_form_result('error', $fallback);
 }

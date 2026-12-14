@@ -8,6 +8,7 @@ require_once dirname(__DIR__) . '/config/database.php';
 // Validasi session dan role
 require_role('sales');
 require_form_post();
+verify_csrf_token();
 
 
 // id_sales selalu dari session, tidak dari POST/GET
@@ -30,15 +31,21 @@ if ($nama === '') {
     $errors[] = 'Nama pelanggan terlalu panjang (maks 100 karakter).';
 }
 
-// Format nomor HP: 8–20 digit, boleh diawali +
+// Format nomor HP: 8–15 digit angka, boleh diawali + serta pemisah spasi/strip
+$noHpDigits = preg_replace('/\D+/', '', $noHp);
 if ($noHp === '') {
     $errors[] = 'Nomor HP wajib diisi.';
-} elseif (!preg_match('/^\+?[\d\s\-]{8,20}$/', $noHp)) {
-    $errors[] = 'Nomor HP tidak valid (8–20 digit, boleh diawali +).';
+} elseif (!preg_match('/^\+?[\d\s\-]{8,20}$/', $noHp)
+    || !is_string($noHpDigits)
+    || strlen($noHpDigits) < 8
+    || strlen($noHpDigits) > 15) {
+    $errors[] = 'Nomor HP tidak valid (8–15 digit, boleh diawali +).';
 }
 
 if ($alamat === '') {
     $errors[] = 'Alamat wajib diisi.';
+} elseif (!form_text_length_valid($alamat, 2000)) {
+    $errors[] = 'Alamat terlalu panjang (maks 2000 karakter).';
 }
 
 if ($idPaket === false || $idPaket === null || $idPaket < 1) {
@@ -69,9 +76,9 @@ if (!$resPaket || (int) $resPaket['status_aktif'] !== 1) {
     redirect_form_result('invalid', $fallback);
 }
 
-// Validasi ODP aktif di database
+// Validasi ODP aktif dan ketersediaan port di database
 $stmtOdp = $koneksi->prepare(
-    'SELECT id_odp, status_aktif FROM odp WHERE id_odp = ? LIMIT 1'
+    'SELECT id_odp, kapasitas_port, jumlah_tarikan, status_aktif FROM odp WHERE id_odp = ? LIMIT 1'
 );
 if (!$stmtOdp) {
     redirect_form_result('error', $fallback);
@@ -85,6 +92,11 @@ if (!$resOdp || (int) $resOdp['status_aktif'] !== 1) {
     redirect_form_result('invalid', $fallback);
 }
 
+if ($resOdp['kapasitas_port'] !== null && (int) $resOdp['kapasitas_port'] > 0
+    && (int) ($resOdp['jumlah_tarikan'] ?? 0) >= (int) $resOdp['kapasitas_port']) {
+    redirect_form_result('odp_full', $fallback);
+}
+
 // Proses upload foto rumah
 $fotoRumahNamaDb = null;
 $fotoRumahPathFs = null;
@@ -95,6 +107,10 @@ $adaUpload  = $fotoUpload !== null
     && $fotoUpload['error'] !== UPLOAD_ERR_NO_FILE;
 
 if ($adaUpload) {
+    if ($fotoUpload['error'] === UPLOAD_ERR_INI_SIZE || $fotoUpload['error'] === UPLOAD_ERR_FORM_SIZE) {
+        redirect_form_result('upload_too_large', $fallback);
+    }
+
     if ($fotoUpload['error'] !== UPLOAD_ERR_OK) {
         redirect_form_result('upload_error', $fallback);
     }
@@ -110,8 +126,12 @@ if ($adaUpload) {
         redirect_form_result('upload_invalid_type', $fallback);
     }
 
+    $tmpPath = (string) $fotoUpload['tmp_name'];
+    if (!is_uploaded_file($tmpPath)) {
+        redirect_form_result('upload_error', $fallback);
+    }
+
     // Validasi MIME type dari konten file, bukan dari nama yang dikirim browser
-    $tmpPath       = (string) $fotoUpload['tmp_name'];
     $mimeType      = mime_content_type($tmpPath);
     $mimeDiizinkan = ['image/jpeg', 'image/png'];
     if (!in_array($mimeType, $mimeDiizinkan, true)) {
@@ -125,10 +145,6 @@ if ($adaUpload) {
     ];
     if (!in_array($ekstensiAsli, $pemetaanMime[$mimeType] ?? [], true)) {
         redirect_form_result('upload_invalid_type', $fallback);
-    }
-
-    if (!is_uploaded_file($tmpPath)) {
-        redirect_form_result('upload_error', $fallback);
     }
 
     $uploadDir = dirname(__DIR__, 2) . '/public/uploads/';
@@ -206,7 +222,7 @@ try {
         );
     });
 
-    redirect_form_result('sukses', $fallback);
+    redirect_form_result('success', $fallback);
 
 } catch (Throwable $e) {
     // Hapus file yang sudah terupload jika transaksi database gagal
